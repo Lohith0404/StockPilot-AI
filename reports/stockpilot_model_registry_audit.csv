@@ -1,0 +1,6 @@
+Model,Status,Features,Classes,File,Error
+Random Forest — 9 Features,READY,9,"DOWN, FLAT, UP",random_forest_direction.pkl,
+Random Forest — 25 Features,READY,25,"DOWN, FLAT, UP",random_forest_direction_technical.pkl,
+Random Forest — 20 Features,READY,20,"DOWN, FLAT, UP",random_forest_20_features.pkl,
+XGBoost — 25 Features,READY,25,"DOWN, FLAT, UP",xgboost_direction_technical.pkl,
+XGBoost — 20 Features,READY,20,"DOWN, FLAT, UP",xgboost_20_features.pkl,

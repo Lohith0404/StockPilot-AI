@@ -1,0 +1,7 @@
+# Existing StockPilot dependencies are retained in requirements.txt; these are additions.
+requests>=2.31.0
+python-dotenv>=1.0.1
+upstox-python-sdk>=2.0.0
+websocket-client>=1.8.0
+protobuf>=4.25.0
+streamlit-autorefresh>=1.0.1

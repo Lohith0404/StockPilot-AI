@@ -1,0 +1,17 @@
+﻿.venv/
+__pycache__/
+*.pyc
+.env
+.streamlit/secrets.toml
+*.db
+*.sqlite
+*.sqlite3
+*.log
+data/raw/
+data/processed/
+models/experiments/
+src.zip
+
+src (2).zip
+
+models/*.pkl

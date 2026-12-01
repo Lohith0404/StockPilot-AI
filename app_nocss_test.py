@@ -1,0 +1,86 @@
+﻿from pathlib import Path
+from datetime import datetime
+from contextlib import contextmanager
+import sqlite3, hashlib, secrets
+import streamlit as st
+import pandas as pd
+import joblib
+import yfinance as yf
+import plotly.graph_objects as go
+
+ROOT = Path(__file__).resolve().parent
+DATA = ROOT / 'data' / 'processed' / 'stock_model_ready_technical.csv'
+DB = ROOT / 'stockpilot.db'
+STARTING_CASH = 1_000_000.0
+MODELS = {
+    'Random Forest 22 Features': ROOT / 'models' / 'experiments' / 'random_forest_22_features.pkl',
+    'Random Forest 20 Features': ROOT / 'models' / 'experiments' / 'random_forest_20_features.pkl',
+    'Random Forest Baseline': ROOT / 'models' / 'random_forest_direction_technical.pkl',
+}
+
+st.set_page_config(page_title='StockPilot AI', page_icon='ðŸ“ˆ', layout='wide')
+
+
+# ---------- database ----------
+@contextmanager
+def db():
+    con = sqlite3.connect(DB, check_same_thread=False)
+    con.row_factory = sqlite3.Row
+    try:
+        yield con
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
+    finally:
+        con.close()
+
+def init_db():
+    with db() as con:
+        con.executescript('''
+        CREATE TABLE IF NOT EXISTS users(username TEXT PRIMARY KEY,salt TEXT NOT NULL,password_hash TEXT NOT NULL,cash REAL NOT NULL DEFAULT 1000000);
+        CREATE TABLE IF NOT EXISTS transactions(id INTEGER PRIMARY KEY AUTOINCREMENT,username TEXT NOT NULL,kind TEXT NOT NULL,symbol TEXT,quantity INTEGER,price REAL,amount REAL NOT NULL,created_at TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS holdings(username TEXT NOT NULL,symbol TEXT NOT NULL,quantity INTEGER NOT NULL,avg_price REAL NOT NULL,PRIMARY KEY(username,symbol));
+        CREATE TABLE IF NOT EXISTS watchlist(username TEXT NOT NULL,symbol TEXT NOT NULL,PRIMARY KEY(username,symbol));
+        ''')
+
+def password_hash(password, salt):
+    return hashlib.pbkdf2_hmac('sha256', password.encode(), bytes.fromhex(salt), 200000).hex()
+
+def register_user(username, password):
+    salt = secrets.token_hex(16)
+    with db() as con:
+        con.execute('INSERT INTO users(username,salt,password_hash,cash) VALUES(?,?,?,?)',
+                    (username, salt, password_hash(password, salt), STARTING_CASH))
+
+def login_user(username, password):
+    with db() as con:
+        row = con.execute('SELECT salt,password_hash FROM users WHERE username=?', (username,)).fetchone()
+    return bool(row and secrets.compare_digest(row['password_hash'], password_hash(password, row['salt'])))
+
+def user_cash(username):
+    with db() as con:
+        row = con.execute('SELECT cash FROM users WHERE username=?', (username,)).fetchone()
+    return float(row['cash']) if row else 0.0
+
+def record_tx(username, kind, amount, symbol=None, quantity=None, price=None):
+    with db() as con:
+        con.execute('INSERT INTO transactions(username,kind,symbol,quantity,price,amount,created_at) VALUES(?,?,?,?,?,?,?)',
+                    (username, kind, symbol, quantity, price, amount, datetime.now().strftime('%Y-%m-%d %H:%M:%S')))
+
+def wallet_change(username, amount, kind):
+    with db() as con:
+        row = con.execute('SELECT cash FROM users WHERE username=?', (username,)).fetchone()
+        if not row: return False, 'User not found.'
+        cash = float(row['cash'])
+        if amount <= 0: return False, 'Enter an amount greater than zero.'
+        if kind == 'WITHDRAW' and amount > cash: return False, 'Insufficient virtual balance.'
+        new_cash = cash + amount if kind == 'DEPOSIT' else cash - amount
+        con.execute('UPDATE users SET cash=? WHERE username=?', (new_cash, username))
+        con.execute('INSERT INTO transactions(username,kind,amount,created_at) VALUES(?,?,?,?)',
+                    (username, kind, amount, datetime.now().strftime('%Y-%m-%d %H:%M:%S')))
+    return True, f'{kind.title()} successful. New balance: â‚¹{new_cash:,.2f}'
+
+def trade(username, symbol, qty, price, side):
+    side = str(side).upper()
+    if side not in ('BUY', 'SELL'): return False, 'Order side must be BUY or SELL.'

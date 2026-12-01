@@ -1,0 +1,41 @@
+{
+  "split_date": "2025-10-15",
+  "train_rows": 300000,
+  "test_rows": 100000,
+  "features": [
+    "Daily_Return",
+    "Open_Return",
+    "High_Return",
+    "Low_Return",
+    "MA_5_Ratio",
+    "MA_10_Ratio",
+    "Volume_Change",
+    "Range_Percent",
+    "Volatility_5"
+  ],
+  "flat_threshold_pct": 0.1,
+  "majority_baseline_class": "DOWN",
+  "results": [
+    {
+      "model": "Majority-class baseline",
+      "accuracy": 0.49878,
+      "balanced_accuracy": 0.3333333333333333,
+      "macro_f1": 0.22186044649648382,
+      "weighted_f1": 0.3319786605105486
+    },
+    {
+      "model": "Random Forest classifier",
+      "accuracy": 0.4418,
+      "balanced_accuracy": 0.42030555787849627,
+      "macro_f1": 0.3733109800595826,
+      "weighted_f1": 0.4448453409047404
+    },
+    {
+      "model": "XGBoost classifier",
+      "accuracy": 0.40797,
+      "balanced_accuracy": 0.42404360874493235,
+      "macro_f1": 0.3551264906910432,
+      "weighted_f1": 0.42443707936880215
+    }
+  ]
+}
